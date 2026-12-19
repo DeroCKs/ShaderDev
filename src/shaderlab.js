@@ -1,7 +1,7 @@
 import example from './spatial-rift.shader?raw';
 import reference from './reference.webp';
 const $=id=>document.getElementById(id);
-const canvas=$('shaderPreview'), gl=canvas.getContext('webgl2',{alpha:true,premultipliedAlpha:false});
+let canvas = null, gl = null;
 let program=null, props=[], values={}, texture=null, width=1,height=1, ticket=0, editor, time=0,last=0;
 const compatibility=`
 #define TEXTURE2D(name) Texture2D name
