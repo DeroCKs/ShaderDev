@@ -1,12 +1,44 @@
-# ShaderPocket 0.4 — experimental PWA
+# ShaderPocket 1.1
 
-One build, same static dist/ on all supported browsers. No Rust or Vulkan SDK at runtime. Requires WebGL 2 for ShaderLab and WebAssembly. Unity compatibility is partial; compiler build and GPU parity have not been tested.
+## Как обновить сайт
 
-## Build once (GitHub Actions)
-Create a repository, upload all files including .github/workflows/build.yml, then Actions → Build universal PWA → Run workflow. Download ShaderPocket-universal from Artifacts if successful. The workflow builds both C++ compilers with Emscripten. Alternatively use Linux/WSL with activated Emscripten 3.1.73, git, CMake, Node 22: `bash scripts/build-wasm.sh && npm install && npm run build`.
+1. Распакуй архив. Для публикации уже готова папка **dist**.
+2. Если твой хостинг принимает папку сайта, загрузи **dist**. При выборе отдельных файлов выдели всё внутри неё. В корне сайта должны лежать index.html, sw.js и папки assets и compiler.
+3. Открой сайт по HTTPS. В заголовке должна появиться **v1.1**. Если видишь прошлую версию, закрой все вкладки сайта и установленное приложение, затем открой его заново. При необходимости нажми Ctrl + F5. Удалять сохранения браузера не нужно.
 
-## Install on devices
-Publish contents of dist/ on an HTTPS static host. Open same URL on each device. Edge/Chrome: install app from menu; Android: Install app; iPhone: Safari → Share → Add to Home Screen. First load online; wait for service worker installation before going offline. Browser storage may be evicted. No universal executable. No app-store package included.
+На компьютере для локальной проверки можно из корня архива запустить `python -m http.server 8080 --directory dist` и открыть http://localhost:8080. При открытии HTML двойным щелчком браузер может блокировать модули, WebAssembly и офлайн-режим. Нужен WebGL 2.
 
-## Test
-Graph mode, then HLSL → Load Spatial Rift example → upload original transparent PNG → Rift slider. Screenshot reference is not original sprite. Compiler and URP compatibility need testing. Report actual build or compiler errors. Offline test: reload after service worker activation with network disabled.
+## Попробуй за минуту
+
+Сначала экспортируй свой текущий проект через **Project export**. Для открытия примеров нажми **Project import** и выбери файл из папки **examples**.
+
+- **Sprite-RGBA.json** соединяет UV с Sample Texture 2D. Выход RGBA идёт в Base Color, отдельный A идёт в Alpha. Нажми на имя картинки в ноде, чтобы заменить её прозрачным PNG. Нажми на название выхода R, G, B или A для просмотра этого канала в ноде.
+- **Vertex-Pulse.json** меняет вершины через Position, Time и Custom Function. Открой **3D Studio** и выбери Sphere или Plane в режиме Graph · unlit. Кнопка ⛶ увеличивает окно. Для остановки времени можно нажать Pause или ввести число секунд.
+
+## Граф
+
+- На компьютере нажми ПКМ на пустом месте. На телефоне нажми **＋ Node**. Поиск работает без учёта пробелов. Метка F обозначает ноды только для Fragment.
+- Коснись кружка выхода, затем кружка входа. Для разрыва связи коснись занятого входа без выбранного выхода. Перемещай ноду за заголовок. Перетаскивание фона сдвигает граф, два пальца или колесо меняют масштаб. **Fit** показывает весь граф.
+- В **Blackboard** добавь свойство, задай имя и значения, затем нажми на его тип со стрелкой. Все экземпляры используют общее значение.
+- Отметь галочками минимум две ноды и нажми **Sub Graph**. Внешние соединения сохраняются. **Copy** создаёт самостоятельную копию. **Unpack** раскрывает группу. Вложенные группы пока недоступны.
+- В **Gradient** или **Sample Gradient** нажми на полосу, чтобы добавить точку. У каждой точки есть цвет, позиция и альфа. Подключи скаляр к Time у Sample Gradient для выбора цвета по значению. Без связи используется UV.x.
+- **Custom Function** принимает тело HLSL-функции с параметрами float4 A, float4 B, float2 UV и float Time. Например, `return lerp(A, B, UV.x);`. Нужен результат float4. Нажми **Apply HLSL**. Полный ShaderLab открывается отдельно во вкладке HLSL.
+- Для кубической карты выбери шесть одинаковых квадратных изображений. Имена сортируются по порядку +X, −X, +Y, −Y, +Z, −Z. Для массива или объёмной текстуры выбери слои одного размера, пронумерованные по порядку.
+- **Save / Load** используют локальное хранилище браузера. Для больших текстур и переноса на другое устройство используй **Project export**. В JSON входят граф, изображения его нод и текст HLSL. Модель из 3D Studio, спрайт инспектора HLSL и внешние библиотеки загружаются отдельно.
+
+## Проверка и ограничения
+
+**Profiler → Check nodes** запускает проверки в браузере. Дождись результата и нажми **Save JSON** для отчёта. Закрытие Profiler прерывает тест. На телефоне проверка может занять больше времени.
+
+- В **tests/WebGL.json** записан результат запуска из готовой dist в Chromium с программным WebGL 2 (SwiftShader). Пройдено 763 проверки, включая 155 с чтением цвета пикселя. Проверялись 225 типов из меню и Output, все объявленные выходы, варианты режимов и совместимые вершины на тестовой плоскости. Все комбинации связей и параметров не перебирались.
+- В **tests/Nodes.md** есть список нод, портов и отсутствующих функций по оглавлению Shader Graph 17.3. 122 новых типа относительно версии 1.0.2. Каталог включает дополнительные функции ShaderPocket.
+- В браузере проверены загрузка и показ статической геометрии Bug(1).fbx (1 812 треугольников), компиляция PrismaticFracture.shader, группировка, пользовательская HLSL-функция, сохранение, импорт примеров, перезагрузка без сети и сенсорная эмуляция 390 × 844. FBXLoader отбрасывает веса сверх четырёх на вершину. Скелетная анимация не проверялась. Личные файлы модели и проверочного шейдера в сайт не встроены.
+- Это WebGL-превью. Прямого сравнения с кадрами Unity и теста на физическом телефоне не было. Формулы шума, фильтрация, цветовое пространство и аппроксимации Surface могут отличаться. Нет интеграции с рендерером Unity, буферами сцены, XR и системой анимации. Toon не добавлен.
+- В Graph · unlit на 3D-модели выполняются вершинная и фрагментная части графа. В Standard и для редактора HLSL на поверхность накладывается изображение предпросмотра. Модели должны содержать UV для корректного отображения 2D-текстур. Поддерживаются FBX, OBJ, GLB и glTF со встроенными ресурсами.
+- **GLSL** сохраняет текст обеих стадий с разделителями. Вкладка HLSL работает с отдельным кодом и подмножеством ShaderLab. Экспорт .shader и базовая диагностика в этой вкладке применяются к тексту HLSL. Автоконвертации графа в Unity .shadergraph нет.
+
+## Исходники
+
+В корне лежат package.json, package-lock.json, src, public, scripts, index.html и .github/workflows/build.yml. Для пересборки с Node.js 22 или 24 выполни `npm ci`, затем `npm run build`. Компиляторы уже лежат в public/compiler. Скрипт build-wasm.sh нужен только для их отдельной пересборки. В GitHub Actions результатом будет содержимое dist. При замене исходников сохрани структуру каталогов на одном уровне с package.json.
+
+Лицензии зависимостей приведены в THIRD-PARTY-NOTICES.txt и каталоге compiler.
