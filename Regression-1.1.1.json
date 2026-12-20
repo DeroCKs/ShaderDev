@@ -1,0 +1,21 @@
+{
+  "browser": "Chromium / SwiftShader",
+  "graph_fbx_pixels_changed": 6914,
+  "hlsl_fbx_pixels_changed": 5173,
+  "sphere_after_replace_pixels_changed": 21414,
+  "wheel_zoom_percent": [
+    76,
+    100,
+    76
+  ],
+  "previous_version": {
+    "graph_fbx_pixels_changed": 0,
+    "sphere_after_replace_pixels_changed": 0,
+    "wheel_zoom_percent": [
+      76,
+      76,
+      76
+    ]
+  },
+  "status": "passed"
+}
