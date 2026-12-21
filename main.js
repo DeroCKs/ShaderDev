@@ -1,3 +1,4 @@
+import {swatch,hexColor,parseColor} from "./picker.js";
 import { setupStudio } from "./studio.js";
 import {
   defs,
@@ -65,6 +66,7 @@ function restore(s) {
     props.add(v.key);
   }
   function migrate(n) {
+    if(n.concealed){n.compact=true;delete n.concealed;}
     if (!Number.isSafeInteger(n.id) || n.id <= 0 || ids.has(n.id))
       throw Error("Invalid node ID");
     ids.add(n.id);
@@ -200,7 +202,7 @@ function catalog(q = "") {
   const clean = (s) => s.toLowerCase().replace(/[^a-z0-9а-я]/gi, "");
   const choices = Object.keys(defs).filter(
     (t) =>
-      t !== "Output" &&
+      t !== "Output" && (!draft||defs[t][0].length) &&
       clean(title({ type: t }) + " " + (groups[t] || "Property")).includes(
         clean(q),
       ),
@@ -233,6 +235,7 @@ function catalog(q = "") {
     for (const k of keys)
       cat.append(
         button(title({ type: k }) + (stages.has(k) ? "  · F" : ""), () => {
+          if(draft)return choosePort(k);
           add(k, ...(spawn || []));
           menu.hidden = true;
           spawn = null;
@@ -240,14 +243,14 @@ function catalog(q = "") {
       );
     items.append(cat);
   }
-  if (clean("Sub Graph").includes(clean(q)) && q)
+  if (!draft && clean("Sub Graph").includes(clean(q)) && q)
     items.append(
       button("Sub Graph · group selected", () => {
         group();
         menu.hidden = true;
       }),
     );
-  if (clean("Property").includes(clean(q)) && q)
+  if (!draft && clean("Property").includes(clean(q)) && q)
     items.append(
       button("Property · Blackboard", () => {
         board.open = true;
@@ -268,8 +271,9 @@ function remove(n) {
 }
 function group() {
   const inner = nodes.filter((n) => chosen.has(n.id));
+  if(inner.some(n=>n.type==="Sub Graph")){statusEl.textContent="Nested Sub Graph is unavailable";return}
   if (inner.length < 2) {
-    statusEl.textContent = "Check at least two node headers first";
+    statusEl.textContent = "Select at least two nodes first";
     return;
   }
   checkpoint();
@@ -363,6 +367,10 @@ function duplicate(n) {
   nodes.push(b);
   render();
 }
+let colorTimer;
+function queueColorCompile(){
+  if(!colorTimer)colorTimer=setTimeout(()=>{colorTimer=null;compile()},60);
+}
 function gradient(n, el) {
   const ramp = element("div", "ramp"),
     paint = () => {
@@ -411,8 +419,14 @@ function gradient(n, el) {
     alpha.max = 1;
     alpha.step = 0.05;
     alpha.title = "Alpha";
+    let priorHex;
+    const chip=swatch(()=>parseColor(s[1],s[2]),(c,restore)=>{
+      s[1]=restore?priorHex:hexColor(c); s[2]=c[3]; alpha.value=c[3];
+      paint(); queueColorCompile();
+    },()=>{priorHex=s[1];checkpoint()});
+    alpha.addEventListener("input",chip.refresh);
     r.append(
-      input(s[1], (v) => change(1, v), "color"),
+      chip,
       x,
       alpha,
       button("−", () => {
@@ -476,25 +490,15 @@ function extras(n, el) {
     );
   if ((n.stops && !n.links[0]) || n.type === "Gradient") gradient(n, el);
   if (n.type === "Color") {
-    const pick = input(
-      "#" +
-        n.vals
-          .slice(0, 3)
-          .map((v) =>
-            Math.max(0, Math.min(255, Math.round(v * 255)))
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join(""),
-      (v) => {
-        [1, 3, 5].forEach(
-          (k, i) => (n.vals[i] = parseInt(v.slice(k, k + 2), 16) / 255),
-        );
-        compile();
-      },
-      "color",
-    );
-    pick.onchange = render;
+    const pick=swatch(()=>n.vals,c=>{
+      c.forEach((v,i)=>{
+        if(n.links[i])return;
+        n.vals[i]=v;
+        const field=$("i"+n.id+"_"+i)?.parentElement.querySelector("input");
+        if(field)field.value=+v.toFixed(5);
+      });
+      queueColorCompile();
+    },checkpoint);
     el.append(pick);
   }
   if (multi[n.type] && !n.links[ports(n).indexOf("Texture")]) {
@@ -599,7 +603,233 @@ function extras(n, el) {
       }),
     );
 }
+let draft=null, boxing=false;
+function clearDraft(){
+  draft=null;
+  $("draftWire")?.remove();
+  g.querySelectorAll(".target,.selected").forEach(e=>e.classList.remove("target","selected"));
+  selected=null;
+  menu.hidden=true;
+  spawn=null;
+}
+function targetAt(e){
+  const hit=document.elementFromPoint(e.clientX,e.clientY);
+  return hit?.closest(".port:not(.out)")?.querySelector(".dot");
+}
+function trace(){
+  if(!draft)return;
+  const r=$("o"+draft.id+"_"+draft.ch)?.getBoundingClientRect();
+  if(!r)return clearDraft();
+  const [x,y]=point(r.x+r.width/2,r.y+r.height/2),[X,Y]=draft.end;
+  const p=$("draftWire")||document.createElementNS(wires.namespaceURI,"path");
+  p.id="draftWire";
+  const d=Math.max(55,Math.abs(X-x)*.45);
+  p.setAttribute("d",`M${x} ${y} C${x+d} ${y},${X-d} ${Y},${X} ${Y}`);
+  wires.append(p);
+}
+function connect(n,i,from){
+  const seen=new Set();
+  function cycle(id){
+    if(id===n.id)return true;
+    if(seen.has(id))return false;
+    seen.add(id);
+    return Object.values(nodes.find(a=>a.id===id)?.links||{}).some(cycle);
+  }
+  if(cycle(from.id)){clearDraft();statusEl.textContent="Connection would create a cycle";return;}
+  checkpoint();
+  n.links[i]=from.id;
+  n.channels[i]=from.ch;
+  render();
+}
+function wire(b,n,ch,handle=b){
+  let ignore=false;
+  handle.addEventListener("click",e=>{if(ignore){e.stopImmediatePropagation();ignore=false;}},true);
+  handle.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    clearDraft();
+    ignore=false;
+    const id=e.pointerId;
+    handle.setPointerCapture(id);
+    handle.onpointermove=m=>{
+      if(m.pointerId!==id||(!ignore&&Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<4))return;
+      ignore=true;
+      b.classList.add("selected");
+      g.querySelector(".target")?.classList.remove("target");
+      targetAt(m)?.classList.add("target");
+      draft={id:n.id,ch,end:point(m.clientX,m.clientY)};
+      trace();
+    };
+    const stop=()=>{document.removeEventListener("keydown",cancel);handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null};
+    const cancel=k=>{if(k.key==="Escape"){stop();clearDraft()}};
+    document.addEventListener("keydown",cancel);
+    handle.onpointercancel=handle.onlostpointercapture=()=>{stop();clearDraft()};
+    handle.onpointerup=m=>{
+      stop();
+      if(!ignore||!draft)return;
+      const t=targetAt(m),hit=document.elementFromPoint(m.clientX,m.clientY);
+      if(t){
+        const [to,i]=t.id.slice(1).split("_").map(Number);
+        connect(nodes.find(a=>a.id===to),i,draft);
+      }else if(hit?.closest("#graph")&&!hit.closest(".node,.graphTools,.blackboard,.frameBar")){
+        draft.end=point(m.clientX,m.clientY);
+        trace();
+        openNodes(m.clientX,m.clientY);
+      }else clearDraft();
+    };
+  };
+}
+function choosePort(k){
+  const n=makeNode(k,seq+1,...spawn);
+  items.replaceChildren(button("‹  "+k,()=>catalog(menu.querySelector("input").value)),element("small","","Choose input"));
+  ports(n).forEach((label,i)=>items.append(button("→ "+label,()=>{
+    if(!draft)return;
+    checkpoint();
+    seq++;
+    n.links[i]=draft.id;
+    n.channels[i]=draft.ch;
+    nodes.push(n);
+    render();
+  },"portChoice")));
+  menu.scrollTop=0;
+}
+function paintSelection(){
+  for(const n of nodes)$("n"+n.id)?.classList.toggle("picked",chosen.has(n.id));
+  $("selectionTools").hidden=!chosen.size;
+  $("pickCount").textContent=chosen.size;
+  const count=nodes.filter(n=>n.compact).length;
+  $("hideNodes").textContent=nodes.some(n=>chosen.has(n.id)&&!n.compact)?"Collapse":"Expand";
+  $("showNodes").hidden=!count;
+  $("showNodes").textContent="Expand all ("+count+")";
+}
+function pick(ids,keep=false){
+  if(!keep)chosen.clear();
+  for(const id of ids)chosen.add(id);
+  paintSelection();
+}
+function moveSet(e,h,list){
+  h.setPointerCapture(e.pointerId);
+  let started=false;
+  const origin=list.map(n=>[n,n.x,n.y]);
+  h.onpointermove=m=>{
+    const dx=m.clientX-e.clientX,dy=m.clientY-e.clientY;
+    if(!started&&Math.hypot(dx,dy)<3)return;
+    if(!started)checkpoint();
+    started=true;
+    for(const [n,x,y] of origin){
+      n.x=x+dx/graphCamera.z;n.y=y+dy/graphCamera.z;
+      const el=$("n"+n.id);
+      el.style.left=n.x+"px";el.style.top=n.y+"px";
+    }
+    draw();
+  };
+  h.onpointerup=h.onpointercancel=h.onlostpointercapture=()=>h.onpointermove=null;
+}
+function frames(){
+  const grouped=new Map();
+  for(const n of nodes)if(n.frame){
+    if(!grouped.has(n.frame.id))grouped.set(n.frame.id,[]);
+    grouped.get(n.frame.id).push(n);
+  }
+  for(const [id,list] of grouped){
+    const frame=element("section","frame");
+    frame.id="frame"+id;
+    const bar=element("div","frameBar"),name=element("input");
+    name.value=list[0].frame.name;name.title="Rename group";
+    name.onchange=()=>{
+      checkpoint();
+      for(const n of nodes)if(n.frame?.id===id)n.frame.name=name.value.trim()||"Group";
+      name.value=list[0].frame.name;
+    };
+    bar.onpointerdown=e=>{
+      e.stopPropagation();
+      if(e.button!==0||e.target.closest("input,button"))return;
+      e.preventDefault();pick(list.map(n=>n.id));moveSet(e,bar,list);
+    };
+    bar.append(element("b","","⠿"),name,button("Ungroup",()=>{
+      checkpoint();for(const n of nodes)if(n.frame?.id===id)delete n.frame;
+      chosen.clear();render();
+    }));
+    frame.append(bar);world.insertBefore(frame,wires);
+    frame.update=()=>{
+      const x=Math.min(...list.map(n=>n.x))-16,y=Math.min(...list.map(n=>n.y))-58;
+      Object.assign(frame.style,{left:x+"px",top:y+"px",width:Math.max(...list.map(n=>n.x+$("n"+n.id).offsetWidth))-x+16+"px",height:Math.max(...list.map(n=>n.y+$("n"+n.id).offsetHeight))-y+16+"px"});
+    };
+  }
+}
+function makeFrame(){
+  if(!chosen.size)return;
+  setBox(false);
+  checkpoint();
+  const id=Math.max(0,...nodes.map(n=>n.frame?.id||0))+1;
+  for(const n of nodes)if(chosen.has(n.id))n.frame={id,name:"Group "+id};
+  chosen.clear();render();
+}
+function delSelection(){
+  if(!chosen.size)return;
+  checkpoint();
+  nodes=nodes.filter(n=>!chosen.has(n.id)||n.type==="Output");
+  for(const n of nodes)for(const k in n.links)if(chosen.has(n.links[k])){
+    delete n.links[k];delete n.channels[k];
+  }
+  chosen.clear();render();
+}
+$("makeFrame").onclick=makeFrame;
+$("deleteNodes").onclick=delSelection;
+$("hideNodes").onclick=()=>{
+  const list=nodes.filter(n=>chosen.has(n.id)&&n.type!=="Output");
+  const collapse=list.some(n=>!n.compact);
+  checkpoint();
+  for(const n of list)n.compact=collapse;
+  render();
+};
+$("showNodes").onclick=()=>{
+  checkpoint();
+  for(const n of nodes)n.compact=false;
+  render();
+};
+for(const hide of [true,false]){
+  $(hide?"foldPreviews":"openPreviews").onclick=()=>{
+    checkpoint();
+    for(const n of nodes)if(n.type!=="Output")n.previewOff=hide;
+    render();
+  };
+}
+function setBox(on){boxing=on;$("selectBox").classList.toggle("active",on)}
+$("selectBox").onclick=()=>setBox(!boxing);
+g.addEventListener("pointerdown",e=>{
+  if(e.button!==0||e.target.closest(".node,.graphTools,.blackboard,.frameBar,#selectionTools"))return;
+  clearDraft();
+  if(!boxing&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey){pick([]);return}
+  e.stopImmediatePropagation();e.preventDefault();
+  g.setPointerCapture(e.pointerId);
+  const el=element("div","marquee"),prior=e.shiftKey||e.ctrlKey||e.metaKey?[...chosen]:[];
+  document.body.append(el);
+  const update=m=>{
+    const x=Math.min(m.clientX,e.clientX),y=Math.min(m.clientY,e.clientY),
+      w=Math.abs(m.clientX-e.clientX),h=Math.abs(m.clientY-e.clientY);
+    Object.assign(el.style,{left:x+"px",top:y+"px",width:w+"px",height:h+"px"});
+    pick(prior.concat(nodes.filter(n=>{
+      const r=$("n"+n.id).getBoundingClientRect();
+      return n.type!=="Output"&&r.left<x+w&&r.right>x&&r.top<y+h&&r.bottom>y;
+    }).map(n=>n.id)));
+  };
+  g.onpointermove=update;
+  g.onpointerup=g.onpointercancel=g.onlostpointercapture=()=>{
+    g.onpointermove=g.onpointerup=g.onpointercancel=g.onlostpointercapture=null;
+    el.remove();setBox(false);
+  };
+},true);
+document.addEventListener("keydown",e=>{
+  if(mode!=="graph"||document.querySelector("dialog[open]"))return;
+  if(e.key==="Escape"){clearDraft();pick([]);setBox(false);return}
+  if(e.target.closest("input,textarea,select,[contenteditable=true]"))return;
+  if((e.key==="Delete"||e.key==="Backspace")&&chosen.size){e.preventDefault();delSelection()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="g"){e.preventDefault();makeFrame()}
+});
+
 function render() {
+  clearDraft();setBox(false);
+  world.querySelectorAll(".frame").forEach(el=>el.remove());
   g.querySelectorAll(".node").forEach((e) => e.remove());
   selected = null;
   for (const n of nodes) {
@@ -612,40 +842,31 @@ function render() {
       el.style.top = n.y + "px";
     };
     move();
-    if (!master && n.type !== "Sub Graph") {
-      const check = element("input");
-      check.type = "checkbox";
-      check.checked = chosen.has(n.id);
-      check.title = "Select for Sub Graph";
-      check.onchange = () =>
-        check.checked ? chosen.add(n.id) : chosen.delete(n.id);
-      h.append(check);
-    }
+
     h.append(element("b", "", master ? "Vertex" : title(n)));
-    if (!master) h.append(button("×", () => remove(n)));
+    if (!master) {
+      el.classList.toggle("compact",!!n.compact);
+      const toggle=button(n.compact?"▸":"▾",()=>{checkpoint();n.compact=!n.compact;render()});
+      toggle.title="Collapse / expand";
+      toggle.className="foldNode";
+      toggle.setAttribute("aria-expanded",String(!n.compact));
+      toggle.setAttribute("aria-label",n.compact?"Expand node":"Collapse node");
+      h.append(toggle);
+      if(!n.compact)h.append(button("×",()=>remove(n)));
+    }
     el.append(h);
-    h.onpointerdown = (e) => {
-      if (e.button !== 0 || e.target.closest("button,input")) return;
+    h.onpointerdown=e=>{
+      if(e.button!==0||e.target.closest("button,input"))return;
       e.preventDefault();
-      h.setPointerCapture(e.pointerId);
-      let x = e.clientX,
-        y = e.clientY,
-        ox = n.x,
-        oy = n.y,
-        start = true;
-      h.onpointermove = (e) => {
-        if (start) checkpoint();
-        start = false;
-        n.x = ox + (e.clientX - x) / graphCamera.z;
-        n.y = oy + (e.clientY - y) / graphCamera.z;
-        move();
-        draw();
-      };
-      h.onpointerup =
-        h.onpointercancel =
-        h.onlostpointercapture =
-          () => (h.onpointermove = null);
+      if(master){pick([]);moveSet(e,h,[n]);return}
+      if(boxing||e.shiftKey||e.ctrlKey||e.metaKey){
+        if(chosen.has(n.id))chosen.delete(n.id);else chosen.add(n.id);
+        paintSelection();return;
+      }
+      if(!chosen.has(n.id))pick([n.id]);
+      moveSet(e,h,nodes.filter(a=>chosen.has(a.id)));
     };
+    if(n.compact&&!master){world.append(el);continue;}
     extras(n, el);
     ports(n).forEach((p, i) => {
       if (master && i === 3)
@@ -655,10 +876,7 @@ function render() {
           "",
           () => {
             if (selected && selected.id !== n.id) {
-              checkpoint();
-              n.links[i] = selected.id;
-              n.channels[i] = selected.ch;
-              render();
+              connect(n,i,selected);
             } else if (n.links[i]) {
               checkpoint();
               delete n.links[i];
@@ -694,6 +912,7 @@ function render() {
           const a = input(v, (x) => {
             if (Array.isArray(val)) val[j] = x;
             else n.vals[i] = x;
+            if(n.type==="Color")el.querySelector(".spSwatch").refresh();
             compile();
           });
           if (n.type === "Boolean") {
@@ -740,6 +959,7 @@ function render() {
             },
             "dot",
           );
+        wire(b,n,ch);
         b.id = "o" + n.id + "_" + ch;
         r.append(
           button(
@@ -752,23 +972,32 @@ function render() {
           ),
           b,
         );
+        wire(b,n,ch,r.querySelector(".choose"));
         el.append(r);
       });
+      const togglePreview=button(n.previewOff?"▸  Preview":"▾  Preview",()=>{
+        checkpoint();n.previewOff=!n.previewOff;render();
+      },"foldPreview");
+      togglePreview.setAttribute("aria-expanded",String(!n.previewOff));
+      el.append(togglePreview);
+      if(!n.previewOff){
       const cv = element("canvas", "nodePreview");
       cv.width = cv.height = 80;
       cv.dataset.node = n.id;
       el.append(cv, element("div", "warning"));
+      }
     }
     world.append(el);
   }
-  draw();
+  frames();paintSelection();draw();
   compile();
 }
 function fit() {
-  const l = Math.min(...nodes.map((n) => n.x)),
-    t = Math.min(...nodes.map((n) => n.y));
-  const w = Math.max(...nodes.map((n) => n.x + $("n" + n.id).offsetWidth)) - l,
-    h = Math.max(...nodes.map((n) => n.y + $("n" + n.id).offsetHeight)) - t;
+  const visible=nodes;
+  const l = Math.min(...visible.map((n) => n.x)),
+    t = Math.min(...visible.map((n) => n.y));
+  const w = Math.max(...visible.map((n) => n.x + $("n" + n.id).offsetWidth)) - l,
+    h = Math.max(...visible.map((n) => n.y + $("n" + n.id).offsetHeight)) - t;
   let z = Math.max(
     0.2,
     Math.min(1.05, (g.clientWidth - 34) / w, (g.clientHeight - 85) / h),
@@ -792,6 +1021,7 @@ function fit() {
 $("fit").onclick = fit;
 $("group").onclick = group;
 function draw() {
+  world.querySelectorAll(".frame").forEach(f=>f.update());
   wires.innerHTML = "";
   let rect = world.getBoundingClientRect();
   for (let n of nodes)
@@ -800,12 +1030,15 @@ function draw() {
           "o" + n.links[i] + "_" + (n.channels[i] || 0),
         ),
         b = document.getElementById(`i${n.id}_${i}`);
-      if (!a || !b) continue;
+      const sourceFolded=!a, targetFolded=!b;
+      if(!a)a=$("n"+n.links[i])?.querySelector(".head");
+      if(!b)b=$("n"+n.id)?.querySelector(".head");
+      if (!a || !b || !a.offsetWidth || !b.offsetWidth) continue;
       let r = a.getBoundingClientRect(),
         s = b.getBoundingClientRect(),
-        x = (r.x + r.width / 2 - rect.x) / graphCamera.z,
+        x = (r.x + r.width / (sourceFolded?1:2) - rect.x) / graphCamera.z,
         y = (r.y + r.height / 2 - rect.y) / graphCamera.z,
-        X = (s.x + s.width / 2 - rect.x) / graphCamera.z,
+        X = (s.x + (targetFolded?0:s.width / 2) - rect.x) / graphCamera.z,
         Y = (s.y + s.height / 2 - rect.y) / graphCamera.z;
       let p = document.createElementNS("http://www.w3.org/2000/svg", "path");
       p.setAttribute(
@@ -817,6 +1050,7 @@ function draw() {
       p.setAttribute("fill", "none");
       wires.append(p);
     }
+  trace();
 }
 Object.assign(window, {
   snapshot,
@@ -846,7 +1080,10 @@ function runHlsl() {
   runShaderLab(editor.value);
 }
 function setMode(m) {
+  clearDraft();$("unityGraph").hidden=m!=="graph";
   mode = m;
+  $("modeGraph").setAttribute("aria-pressed",m==="graph");
+  $("modeHlsl").setAttribute("aria-pressed",m==="hlsl");
   $("playback").hidden = m === "hlsl";
   document.getElementById("graphFooter").hidden = m === "hlsl";
   document.getElementById("addNodeButton").hidden = m === "hlsl";
@@ -929,16 +1166,18 @@ function openNodes(x, y) {
   const input = menu.querySelector("input");
   input.value = "";
   catalog();
+  menu.scrollTop=0;
   if (innerWidth > 700) input.focus();
 }
 g.addEventListener("contextmenu", (e) => {
   if (e.target.closest(".node,.graphTools,.blackboard")) return;
   e.preventDefault();
+  $("addNodeButton").classList.add("shrunk");
   openNodes(e.clientX, e.clientY);
 });
 document.getElementById("addNodeButton").onclick = () => {
   if (!menu.hidden) {
-    menu.hidden = true;
+    clearDraft();
     return;
   }
   const r = g.getBoundingClientRect();
@@ -947,7 +1186,7 @@ document.getElementById("addNodeButton").onclick = () => {
 };
 document.addEventListener("pointerdown", (e) => {
   if (!menu.contains(e.target) && !e.target.closest("#addNodeButton"))
-    menu.hidden = true;
+    {if(draft)clearDraft();else menu.hidden=true;}
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") menu.hidden = true;
@@ -1042,6 +1281,16 @@ function renderVariables() {
       };
       fields.append(input);
     }
+    if(v.type==="Color"){
+      const chip=swatch(()=>v.value,c=>{
+        v.value=c;
+        fields.querySelectorAll("input").forEach((el,i)=>el.value=+c[i].toFixed(5));
+        defs[v.key][1]="vec4("+c.map(x=>x.toFixed(6)).join(",")+")";
+        queueColorCompile();
+      },checkpoint);
+      fields.addEventListener("input",chip.refresh);
+      fields.prepend(chip);
+    }
     row.append(fields);
     root.append(row);
   }
@@ -1078,3 +1327,57 @@ nodes = [noise, ramp, end];
 render();
 fit();
 window.addEventListener("resize", draw);
+
+import {unityGraph} from "./unity-graph.js";
+$("unityGraph").onclick=()=>{
+  const dialog=$("sgDialog");
+  $("sgLighting").selectedIndex=$("shading")?.selectedIndex===1?0:1;
+  $("sgInfo").textContent=expand(nodes).some(n=>n.type==="Sample Texture 2D")?
+    "Assign texture assets again inside Unity. Images are not embedded.":"";
+  dialog.showModal();
+};
+$("sgDownload").onclick=()=>{
+  try{
+    const src=unityGraph(nodes,variables,$("sgLighting").selectedIndex===0);
+    const a=element("a");
+    a.href=URL.createObjectURL(new Blob([src],{type:"application/octet-stream"}));
+    a.download="ShaderPocket.shadergraph";
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    $("sgDialog").close();
+    statusEl.textContent="Exported · drag .shadergraph into Assets";
+  }catch(e){$("sgInfo").textContent=e.message}
+};
+
+const nav=$("toolGroups"), more=$("moreTools");
+function foldTools(){
+  nav.querySelectorAll("details").forEach(d=>d.open=false);
+  nav.classList.remove("mobileOpen");
+  more.setAttribute("aria-expanded","false");
+}
+more.onclick=()=>{
+  const open=nav.classList.toggle("mobileOpen");
+  more.setAttribute("aria-expanded",open);
+  if(!open)foldTools();
+};
+nav.onclick=e=>{
+  const summary=e.target.closest("summary");
+  if(summary){
+    nav.querySelectorAll("details").forEach(d=>{if(d!==summary.parentElement)d.open=false});
+  }else if(e.target.closest("button")){
+    const link=e.target.closest("button").dataset.link;
+    foldTools();
+    if(link)$(link).click();
+  }
+};
+document.addEventListener("pointerdown",e=>{
+  if(!nav.contains(e.target)&&!more.contains(e.target))foldTools();
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+    foldTools();
+    if($("previewArea").classList.contains("expanded"))$("previewFull").click();
+  }
+});
+$("exitFull").onclick=()=> $("previewFull").click();
+$("closeMenu").onclick=clearDraft;
+$("exitFull").onpointerdown=e=>e.stopPropagation();

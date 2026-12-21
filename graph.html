@@ -1,16 +1,23 @@
-<header>
-  <b>◈ ShaderPocket</b><small>v1.2.0</small
-  ><button id="installApp" hidden>Install</button
-  ><button id="addNodeButton" onclick="menu.hidden = !menu.hidden">
-    ＋ Node</button
-  ><span id="historyTools"
-    ><button onclick="undo()">↶</button
-    ><button onclick="redo()">↷</button></span
-  ><button onclick="setMode('graph')">Graph</button
-  ><button onclick="setMode('hlsl')">HLSL</button
-  ><button id="librariesButton">Libraries</button
-  ><button onclick="save()">Save</button><button onclick="load()">Load</button
-  ><button onclick="exportCode()">GLSL</button>
+<header id="topBar">
+  <b>◈ ShaderPocket</b><small>v1.6.0</small>
+  <div class="modes"><button id="modeGraph" aria-pressed="true" onclick="setMode('graph')">Graph</button><button id="modeHlsl" aria-pressed="false" onclick="setMode('hlsl')">HLSL</button></div>
+  <button id="addNodeButton" title="Add node" aria-label="Add node">＋<span>Node</span></button>
+  <button id="moreTools" aria-expanded="false" aria-label="Tools menu">☰</button>
+  <nav id="toolGroups">
+    <details id="files"><summary>Project</summary><div>
+      <button onclick="save()">Save locally</button><button onclick="load()">Load local</button>
+      <button id="installApp" hidden>Install</button></div></details>
+    <details id="historyTools"><summary>Edit</summary><div>
+      <button onclick="undo()">Undo <small>Ctrl Z</small></button>
+      <button onclick="redo()">Redo <small>Ctrl Shift Z</small></button>
+      <button data-link="selectBox">Select area</button>
+      <button id="foldPreviews">Hide previews</button><button id="openPreviews">Show previews</button>
+    </div></details>
+    <details id="tools"><summary>Tools</summary><div><button id="librariesButton">Libraries</button></div></details>
+    <details id="exports"><summary>Export</summary><div>
+      <button id="unityGraph">Unity · Shader Graph</button>
+      <button onclick="exportCode()">GLSL · shader code</button></div></details>
+  </nav>
 </header>
 <main>
   <div id="graph">
@@ -32,7 +39,11 @@
     <div class="graphTools">
       <button id="graphMinus">−</button><button id="graphReset">100%</button
       ><button id="graphPlus">+</button><button id="fit">Fit</button
-      ><button id="group">Sub Graph</button>
+      ><button id="selectBox">▧ Select</button><button hidden id="showNodes">Show</button>
+    </div>
+    <div id="selectionTools" class="graphTools" hidden>
+      <b id="pickCount"></b><button id="makeFrame">Group</button><button id="group">Sub Graph</button>
+      <button id="hideNodes">Hide</button><button id="deleteNodes">Delete</button>
     </div>
   </div>
   <section id="hlslPanel" hidden>
@@ -60,7 +71,7 @@
         ><button id="previewReset">Fit</button
         ><button id="previewPlus">+</button><button id="previewFull">⛶</button>
       </div>
-      <div id="previewArea">
+      <div id="previewArea"><button id="exitFull" aria-label="Close">×</button>
         <canvas id="preview" width="400" height="400"></canvas
         ><canvas id="shaderPreview" width="512" height="512" hidden></canvas>
       </div>
@@ -96,17 +107,16 @@
 </main>
 <footer id="graphFooter">
   <small
-    >Output → input to connect · Tap connected input to detach · Check nodes to
-    group · Right-click canvas to add</small
+    >Drag a wire to empty space to add a node · Shift + drag to select · Ctrl + G to group · Delete</small
   >
 </footer>
 <div id="menu" hidden>
-  <input placeholder="Search nodes" oninput="catalog(this.value)" />
-  <div id="items"></div>
+  <div class="searchLine"><button id="closeMenu" aria-label="Close">×</button><input placeholder="Search nodes" oninput="catalog(this.value)" />
+  </div><div id="items"></div>
 </div>
 <dialog id="libraryDialog">
   <div class="dialogHead">
-    <b>Shader libraries</b><button id="closeLibraries">Close</button>
+    <b>Shader libraries</b><button id="closeLibraries">×</button>
   </div>
   <p>
     Upload HLSL dependencies referenced by #include. Files stay in this browser.
@@ -119,4 +129,12 @@
   />
   <div id="libraryList"></div>
   <p id="libraryStatus"></p>
+</dialog>
+<dialog id="sgDialog">
+  <div class="dialogHead"><b>Unity Shader Graph · Beta</b><button onclick="this.closest('dialog').close()">×</button></div>
+  <p>Unity 6 · URP · Editable nodes</p>
+  <label>Target <select id="sgLighting"><option>Lit</option><option>Unlit</option></select></label>
+  <p>Drop the .shadergraph file into Assets and double-click to edit. Groups are kept. Sub Graphs expand into individual nodes.</p>
+  <p id="sgInfo" role="status"></p>
+  <button id="sgDownload">Download .shadergraph</button>
 </dialog>

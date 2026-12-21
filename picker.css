@@ -1,0 +1,61 @@
+.spCheck,#spPicker input[aria-label=Alpha]{
+  --tiles:repeating-conic-gradient(#41424e 0 25%,#262731 0 50%) 0 0/12px 12px;
+  background:linear-gradient(var(--ink),var(--ink)),var(--tiles);
+}
+button.spSwatch{height:28px;min-width:32px;border:1px solid #ffffff36;box-shadow:inset 0 0 0 1px #0001}
+button.spSwatch:hover{border-color:white}
+.node>button.spSwatch{width:calc(100% - 14px);margin:4px 7px}
+.stop .spSwatch{width:32px;height:24px;padding:0}
+.variableFields .spSwatch{flex-basis:100%}
+.materialRow .spSwatch{width:42px}
+#spPicker{
+  position:fixed;inset:auto;margin:0;width:min(322px,calc(100vw - 10px));padding:14px;
+  max-height:calc(100dvh - 10px);border:1px solid #494859;border-radius:16px;
+  background:#1e1e29;color:#f6f5ff;box-shadow:0 20px 60px #0008,0 2px 6px #0004;
+  font:13px system-ui;overscroll-behavior:contain;scrollbar-width:thin;
+  user-select:none;color-scheme:dark;
+}
+#spPicker::backdrop{background:#08091324}
+#spPicker :focus-visible{outline:2px solid #b7a3ff;outline-offset:1px}
+#spPicker .cpHead,#spPicker .cpTracks,#spPicker .cpPair,#spPicker .cpHex,#spPicker .cpActions{
+ display:flex;align-items:center;gap:10px
+}
+#spPicker .cpHead{margin:-6px 0 9px;justify-content:space-between;cursor:move;touch-action:none;font-size:14px}
+#spPicker .cpHead span{color:#787889;font-size:18px}
+#spPicker .cpHead button{padding:0 5px;border:none;background:none;color:#b9b9cf;font-size:21px}
+#spPicker .cpSV{
+  position:relative;height:clamp(110px,25dvh,186px);border-radius:8px;
+  background-image:linear-gradient(transparent,black),linear-gradient(90deg,white,transparent);
+  touch-action:none;cursor:crosshair;outline:none;
+}
+#spPicker .cpSV i{width:15px;height:15px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0008,inset 0 0 0 1px #0006;position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+#spPicker .cpTracks{margin:14px 0;gap:16px}
+#spPicker .cpPair{gap:0;overflow:hidden;border-radius:7px;box-shadow:0 0 0 1px #ffffff15}
+#spPicker .cpPair>*{width:28px;height:48px;border-radius:0;padding:0;border:none}
+#spPicker .cpBars{flex:1;display:grid;gap:13px;margin-right:4px}
+#spPicker input[type=range]{appearance:none;display:block;padding:0;margin:0;border:0;width:100%;height:13px;border-radius:9px;cursor:ew-resize;touch-action:none}
+#spPicker input[aria-label=Hue]{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
+#spPicker input[aria-label=Alpha]{background:linear-gradient(90deg,transparent,var(--solid)),var(--tiles)}
+#spPicker input[type=range]::-webkit-slider-thumb{appearance:none;width:14px;height:19px;border:2px solid #fff;border-radius:7px;box-shadow:0 0 0 1px #0006,0 1px 5px #0005;background:transparent}
+#spPicker input[type=range]::-moz-range-thumb{width:12px;height:18px;border:2px solid white;border-radius:8px;background:transparent}
+#spPicker label,#spPicker small{color:#b4b3c9;font-size:11px;font-weight:600;letter-spacing:.04em}
+#spPicker input:not([type=range]){padding:8px 7px;width:100%;min-width:0;background:#13141d;border:1px solid #383946;font:13px ui-monospace,monospace;user-select:text}
+#spPicker #cpHex{letter-spacing:.08em;text-transform:uppercase}
+#spPicker #cpHex:invalid{border-color:#ff6579}
+#spPicker .cpNums{margin:10px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#spPicker .cpNums input{margin-top:4px;appearance:textfield}
+#spPicker input::-webkit-inner-spin-button{appearance:none}
+#spPicker .cpPalette div{display:grid;grid-template-columns:repeat(9,1fr);gap:5px;margin:6px 0 9px}
+#spPicker .cpPalette button{padding:0;aspect-ratio:1;border:1px solid #ffffff20;border-radius:6px}
+#spPicker .cpPalette button:hover{border-color:#fff;transform:translateY(-1px)}
+#spPicker .cpActions{margin-top:15px}
+#spPicker .cpActions button{flex:1;padding:9px;font-weight:600}
+#spPicker .cpActions button:last-child{background:#a99aff;color:#151126;border-color:#c3baff}
+@media(max-height:500px){#spPicker .cpSV{height:94px}#spPicker .cpPalette{display:none}}
+@media(max-width:600px){
+ #spPicker{padding:12px}
+ #spPicker .cpSV{height:clamp(110px,20dvh,165px)}
+ #spPicker .cpHex button{min-width:61px}
+ #spPicker .cpActions{margin-top:8px}
+ #spPicker .cpTracks{margin:11px 0}
+}

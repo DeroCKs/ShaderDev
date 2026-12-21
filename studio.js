@@ -1,3 +1,4 @@
+import {objects} from "./objects.js";
 import { litGraph } from "./lit.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { compiled3D, renderModel, monitor } from "./render.js";
@@ -15,7 +16,11 @@ export function setupStudio() {
   bar.className = "studioBar";
   bar.innerHTML =
     '<button id="open3d">3D Studio</button><button id="openProfiler">Profiler</button><button id="capturePNG">PNG</button><button id="captureVideo">Record</button><button id="projectExport">Project export</button><input id="projectImport" type="file" accept=".json" hidden><button id="projectLoad">Project import</button>';
-  document.querySelector("header").append(bar);
+  $("topBar").append(bar);
+  for(const [id,buttons] of Object.entries({files:["projectExport","projectImport","projectLoad"],tools:["open3d","openProfiler"],exports:["capturePNG","captureVideo"]})){
+    for(const key of buttons)$(id).querySelector("div").append($(key));
+  }
+  bar.remove();
   const host = document.createElement("div");
   host.id = "codeMirrorHost";
   editor.after(host);
@@ -60,38 +65,24 @@ export function setupStudio() {
   dialog.id = "studioDialog";
   dialog.hidden = true;
   dialog.innerHTML =
-    '<div class="studioBar"><b>3D Studio</b><button id="enlarge">⛶</button><button id="close3d">×</button><select id="meshType"><option>Sphere</option><option>Cube</option><option>Torus</option><option>Cylinder</option><option>Plane</option></select><button id="modelButton">Model…</button><input id="modelFile" type="file" accept=".fbx,.glb,.gltf,.obj" hidden><button id="studioPNG">PNG</button></div><div id="threeHost"></div><small id="studioStatus"></small><details><summary>Surface</summary><select id="shading"><option>Graph · unlit</option><option>Graph · Lit</option></select><div class="studioBar"><label>Roughness <input id="roughness" type="range" min="0" max="1" step=".01" value=".45"></label><label>Metalness <input id="metalness" type="range" min="0" max="1" step=".01" value="0"></label><label>Light <input id="lightPower" type="range" min="0" max="8" step=".1" value="3"></label></div></details>';
+    '<div class="studioBar"><b>3D Studio</b><button id="enlarge">⛶</button><select id="meshType"><option>Sphere</option><option>Cube</option><option>Torus</option><option>Cylinder</option><option>Plane</option></select><button id="modelButton">Main…</button><input id="modelFile" type="file" accept=".fbx,.glb,.gltf,.obj" hidden><button id="studioPNG">PNG</button><button id="close3d" aria-label="Close">×</button></div><div id="threeHost"></div><small id="studioStatus"></small><details><summary>Surface</summary><select id="shading"><option>Graph · unlit</option><option>Graph · Lit</option></select><div class="studioBar"><label>Roughness <input id="roughness" type="range" min="0" max="1" step=".01" value=".45"></label><label>Metalness <input id="metalness" type="range" min="0" max="1" step=".01" value="0"></label><label>Light <input id="lightPower" type="range" min="0" max="8" step=".1" value="3"></label></div></details>';
   document.body.append(dialog);
-  let renderer, scene, camera, controls, mesh, mat, tex, light, appliedMaterial;
+  let stage, renderer, scene, camera, controls, mesh, mat, tex, light, appliedMaterial;
   function active() {
     return $("shaderPreview").hidden ? $("preview") : $("shaderPreview");
   }
-  function geometry() {
+  function geometry(name) {
     return {
       Sphere: () => new THREE.SphereGeometry(1, 64, 32),
       Cube: () => new THREE.BoxGeometry(1.6, 1.6, 1.6, 32, 32, 32),
       Torus: () => new THREE.TorusGeometry(0.8, 0.32, 32, 64),
       Cylinder: () => new THREE.CylinderGeometry(0.8, 0.8, 1.7, 48, 32),
       Plane: () => new THREE.PlaneGeometry(2, 2, 80, 80),
-    }[$("meshType").value]();
+    }[name]();
   }
   function replace(obj) {
-    if (mesh) {
-      scene.remove(mesh);
-      mesh.traverse((o) => o.geometry?.dispose());
-    }
-    mesh = obj;
-    // Each replacement owns new mesh instances. Force reapplication even if
-    // the selected shader material itself has not changed.
-    appliedMaterial = null;
-    scene.add(mesh);
-    mesh.traverse((o) => {
-      if (o.isMesh) {
-        o.frustumCulled = false;
-        o.material = mat;
-      }
-    });
-    controls.reset();
+    mesh=obj;
+    appliedMaterial=null;
   }
   function init() {
     renderer = new THREE.WebGLRenderer({
@@ -126,7 +117,7 @@ export function setupStudio() {
       transparent: true,
       alphaTest: 0.001,
     });
-    replace(new THREE.Mesh(geometry(), mat));
+    stage=objects(scene,camera,renderer,controls,replace,loadModel,geometry);stage.primitive("Sphere",false);
     let w0, h0, previousPanel, previousGraph, lit;
     renderer.setAnimationLoop(() => {
       if (dialog.hidden) return;
@@ -152,10 +143,10 @@ export function setupStudio() {
         $("shading").options[1].label = $("shaderPreview").hidden ? "Graph · Lit" : "Standard · UV preview";
         $("shading").options[0].label = $("shaderPreview").hidden ? "Graph · unlit" : "Unlit · UV preview";
       }
-      const graph = standard && base ? (lit ??= litGraph(base)) : base;
+      const graph = $("effect").selectedIndex ? null : standard && base ? (lit ??= litGraph(base)) : base;
       if (graph && standard)
         graph.uniforms.spSurface.value.set(mat.roughness, mat.metalness, light.intensity);
-      const next = graph || (standard ? mat : unlit);
+      const next = $("effect").selectedIndex ? stage.bh : graph || (standard ? mat : unlit);
       if (next !== appliedMaterial) {
         mesh.traverse((o) => {
           if (o.isMesh) o.material = next;
@@ -165,17 +156,18 @@ export function setupStudio() {
       if (graph) {
         graph.transparent = true;
         graph.blending = THREE.NormalBlending;
-      } else {
+      } else if(next!==stage.bh) {
         tex.image = active();
         tex.needsUpdate = true;
       }
       controls.update();
       try {
+        stage.prepare(graph);
         renderModel(renderer, scene, camera, graph);
       } catch (e) {
         $("studioStatus").textContent = e.message;
       } finally {
-        if (graph) graph.transparent = false;
+        if(graph){graph.transparent=false;graph.uniforms.spBackdrop.value=null;graph.uniforms.spHasScene.value=0;}
       }
     });
   }
@@ -191,7 +183,7 @@ export function setupStudio() {
   $("close3d").onclick = () => (dialog.hidden = true);
   $("meshType").onchange = () => {
     if (renderer) {
-      replace(new THREE.Mesh(geometry(), mat));
+      stage.primitive($("meshType").value,false);
       $("studioStatus").textContent = "";
     }
   };
@@ -209,6 +201,9 @@ export function setupStudio() {
     const f = e.target.files[0];
     if (!f || !renderer) return;
     e.target.value = "";
+    await loadModel(f,false);
+  };
+  async function loadModel(f,back){
     try {
       let obj;
       const lower = f.name.toLowerCase(),
@@ -249,8 +244,7 @@ export function setupStudio() {
       root.add(obj);
       root.scale.setScalar(scale);
       root.position.copy(center).multiplyScalar(-scale);
-      replace(root);
-      $("meshType").selectedIndex = -1;
+      stage.add(root,f.name,back);
       $("studioStatus").textContent =
         f.name +
         " · " +
@@ -276,6 +270,7 @@ export function setupStudio() {
   let rec;
   $("captureVideo").onclick = () => {
     if (rec?.state === "recording") {
+      $("captureVideo").classList.remove("running");
       rec.stop();
       return;
     }
@@ -288,6 +283,7 @@ export function setupStudio() {
         $("captureVideo").textContent = "Record";
       };
       rec.start();
+      $("captureVideo").classList.add("running");
       $("captureVideo").textContent = "Stop recording";
     } catch (e) {
       $("status").textContent = String(e);
@@ -295,7 +291,7 @@ export function setupStudio() {
   };
   const prof = document.createElement("dialog");
   prof.innerHTML =
-    '<div class="studioBar"><b>Shader Profiler</b><button id="closeProfiler">Close</button><button id="refreshProfiler">Refresh</button></div><pre id="profilerText"></pre>';
+    '<div class="studioBar"><b>Shader Profiler</b><button id="refreshProfiler">Refresh</button><button id="closeProfiler" aria-label="Close">×</button></div><pre id="profilerText"></pre>';
   document.body.append(prof);
   function profile() {
     const s = $("code").textContent.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");

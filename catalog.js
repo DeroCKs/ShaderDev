@@ -183,6 +183,11 @@ function def(name, ports, expr, d = 0, vals = [], out, opts) {
   if (opts) options[name] = opts.split(",");
 }
 const channels = "RGBA,R,G,B,A";
+category="Scene";
+def("Scene Color","Screen Position","spRead(A.xy)",4,[0],channels);
+def("Distortion","Offset,Strength","spRead(spScreen.xy+A.xy*B.x)",4,[0,.1],channels);
+stages.add("Scene Color"); stages.add("Distortion");
+category="Input";
 def("UV", "", "vec4(spUV,0.,0.)", 2);
 def(
   "Time",

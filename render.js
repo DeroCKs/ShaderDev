@@ -115,6 +115,7 @@ function load({ src, mode, kind, layers }) {
 }
 function material(src) {
   const uniforms = {
+    spBackdrop:{value:null},spHasScene:{value:0},
     t: { value: 0 },
     dt: { value: 0 },
     sdt: { value: 0 },

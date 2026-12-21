@@ -1,3 +1,4 @@
+import {swatch} from "./picker.js";
 import { gpuDraw } from "./studio.js";
 import { showUnity, setupUnity } from "./unity-validation.js";
 import { resolveIncludes } from "./libraries.js";
@@ -118,24 +119,11 @@ function inspector() {
       row.append(n);
     };
     if (p.type === "Color") {
-      const c = document.createElement("input");
-      c.type = "color";
-      c.value =
-        "#" +
-        values[p.name]
-          .slice(0, 3)
-          .map((v) =>
-            Math.round(Math.max(0, Math.min(1, v)) * 255)
-              .toString(16)
-              .padStart(2, "0"),
-          )
-          .join("");
-      c.oninput = () => {
-        for (let i = 0; i < 3; i++)
-          values[p.name][i] =
-            parseInt(c.value.slice(1 + i * 2, 3 + i * 2), 16) / 255;
-      };
-      c.onchange = inspector;
+      const c=swatch(()=>values[p.name],rgba=>{
+        values[p.name]=rgba;
+        row.querySelectorAll('input[type="number"]').forEach((el,i)=>el.value=+rgba[i].toFixed(5));
+      });
+      row.addEventListener("input",c.refresh);
       row.append(c);
     }
     if (Array.isArray(values[p.name])) values[p.name].forEach(create);

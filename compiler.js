@@ -154,6 +154,9 @@ uniform mat4 modelMatrix,viewMatrix,projectionMatrix,modelViewMatrix;
 uniform vec3 cameraPosition;
 uniform vec2 spSize,spPlanes;
 uniform float t,dt,sdt;
+uniform highp sampler2D spBackdrop;
+uniform float spHasScene;
+vec4 spRead(vec2 q){q=clamp(q,0.,1.);if(spHasScene>.5){vec3 x=textureLod(spBackdrop,q,0.).rgb;return vec4(mix(12.92*x,1.055*pow(x,vec3(1./2.4))-.055,step(.0031308,x)),1.);}return vec4(mix(vec3(.09,.12,.19),vec3(.36,.58,.74),mod(dot(floor(q*12.),vec2(1.)),2.)),1.);}
 vec3 spP,spN,spT,spEye,spCamera;
 vec4 spColor,spScreen;
 vec2 spUV,spUV1,spUV2,spUV3;

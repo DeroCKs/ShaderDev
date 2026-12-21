@@ -1064,3 +1064,86 @@ summary {
   padding: 5px 8px;
   color: #edc894;
 }
+#draftWire{fill:none;stroke:#77ffe1;stroke-width:3;vector-effect:non-scaling-stroke}
+.dot.target{background:#70ffda;box-shadow:0 0 0 6px #87ffe85c}
+.dot{touch-action:none;cursor:crosshair}
+.node.picked{outline:2px solid #baabff;box-shadow:0 0 0 5px #ad91ff30}
+.node.compact>:not(.head,.port),.node.compact .port input{display:none}
+.node.compact .port{padding:1px 9px;min-height:20px}
+.frame{position:absolute;background:#7864d21c;border:1px solid #8572c8;border-radius:14px;pointer-events:none}
+.frameBar{display:flex;align-items:center;gap:7px;pointer-events:auto;background:#423a63;padding:5px 10px;border-radius:13px 13px 0 0;touch-action:none;cursor:grab}
+.frameBar input{width:0;flex:1;background:transparent;border:none;color:white;font-weight:600;user-select:text}
+.frameBar button{font-size:11px}
+.marquee{position:fixed;pointer-events:none;z-index:90;background:#a894ff26;border:1px solid #bdacff}
+#selectionTools{bottom:59px;background:#1c1c2aee;border:1px solid #59516d;border-radius:10px;padding:4px;align-items:center}
+#pickCount{padding:0 5px;color:#c7baff}
+#deleteNodes{color:#ffacbd}
+#selectBox.active{background:#6751b8}
+.graphTools{max-width:calc(100% - 20px);flex-wrap:wrap;z-index:4}
+#items .portChoice{padding:9px;color:#92ffe0}
+#menu{overscroll-behavior:contain}
+#menu input{z-index:2}
+#sgDialog{background:#222431;color:#eef;border:1px solid #52546c;border-radius:15px;width:min(410px,94vw);line-height:1.55}
+#sgDialog::backdrop{background:#090914aa}
+#sgInfo{color:#ffd69e;overflow-wrap:anywhere}
+#sgDownload{background:#7257ce;width:100%}
+.frameBar input{min-width:0}
+#menu{z-index:101}
+.frameBar b{display:block;min-width:36px;text-align:center;line-height:28px;background:#ffffff0b;border-radius:6px}
+.out .choose{touch-action:none}
+#selectionTools{z-index:5}
+@media(max-width:420px){.graphTools{gap:2px}.graphTools button{font-size:11px}}
+#topBar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;position:relative;z-index:18;padding:8px 14px;overflow:visible;white-space:nowrap;background:#191a24}
+#topBar b{color:#f2efff}
+#topBar .modes{display:flex;gap:2px;background:#101119;padding:3px;border-radius:9px}
+#topBar .modes button{padding:6px 12px;border:0;background:transparent;color:#aaaabe}
+#topBar .modes [aria-pressed=true]{color:#eeeaff;background:#41395d}
+#addNodeButton{display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;width:78px;height:32px;background:#6854c5;border:1px solid #9683ec;transition:width .38s cubic-bezier(.2,.8,.2,1);font-size:17px}
+#addNodeButton span{margin-left:3px;max-width:42px;font-size:13px;transition:opacity .2s,max-width .35s,margin .35s}
+#addNodeButton.shrunk{width:33px}
+#addNodeButton.shrunk span{opacity:0;max-width:0;margin:0}
+#moreTools{display:none}
+#toolGroups{margin-left:auto;display:flex;gap:4px}
+#toolGroups details{position:relative;background:none;border:0;padding:0;margin:0}
+#toolGroups summary{list-style:none;padding:8px 11px;border-radius:7px;color:#d1cee1;font-weight:500;cursor:pointer;font-size:13px}
+#toolGroups summary::-webkit-details-marker{display:none}
+#toolGroups summary:after{content:"⌄";margin-left:8px;color:#9897ae}
+#toolGroups summary:hover,#toolGroups details[open] summary{background:#323043;color:white}
+#toolGroups details>div,#toolGroups.mobileOpen{background:#222431;border:1px solid #46475c;box-shadow:0 12px 30px #0007;border-radius:11px;padding:5px}
+#toolGroups details>div{position:absolute;right:0;top:calc(100% + 9px);min-width:192px}
+#toolGroups button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;background:none;border:0;padding:10px;font-size:13px}
+#toolGroups button:hover{background:#3a3753}
+#toolGroups button small{margin:0;font-size:10px}
+#toolGroups:has(#captureVideo.running) #exports summary:before{content:"● ";color:#ff677c}
+#studioDialog>.studioBar:first-child,dialog>.studioBar:first-child,dialog>.dialogHead{position:relative;padding-right:35px;min-height:32px}
+#studioDialog #close3d,#closeProfiler,.dialogHead button:last-child,#exitFull,#menu #closeMenu{
+ position:absolute;top:0;right:0;width:30px;height:30px;margin:0;padding:0;text-align:center;line-height:28px;font-size:20px;z-index:4;color:#e3defc}
+#studioDialog #close3d:hover,#closeProfiler:hover,.dialogHead button:last-child:hover,#exitFull:hover,#menu #closeMenu:hover{background:#844557}
+#menu .searchLine{position:sticky;top:0;z-index:5;background:#22242f;padding-right:36px}
+#exitFull{display:none}
+#previewArea.expanded #exitFull{display:block;top:10px;right:10px}
+@media(max-width:780px){
+ #topBar{gap:5px;padding:6px 8px}
+ #topBar b{font-size:13px}
+ #topBar .modes button{padding:6px}
+ #topBar small{display:none}
+ #moreTools{display:block;margin-left:auto;font-size:16px;padding:4px 8px}
+ #toolGroups{display:none}
+ #toolGroups.mobileOpen{display:block;position:absolute;top:100%;right:5px;width:210px;max-height:80dvh;overflow:auto}
+ #toolGroups details>div{position:static;background:none;box-shadow:none;border:0;padding:0 5px}
+ #toolGroups summary{padding:11px}
+ #toolGroups button{padding-left:17px}
+ #addNodeButton{width:64px}
+ #addNodeButton span{font-size:11px}
+}
+@media(max-width:355px){#topBar b{font-size:0}#topBar b:before{content:"◈";font-size:18px}}
+#world .node.compact{width:max-content;max-width:225px;min-width:122px;padding:0;border-radius:10px}
+#world .node.compact .head{margin:0;border-radius:9px;padding:5px 7px 5px 12px;gap:12px}
+#world .foldNode{min-width:24px;min-height:24px;color:#ddd5ff}
+#world .foldNode:hover{background:#ffffff19}
+#world .foldPreview{display:block;width:calc(100% - 14px);margin:3px 7px;padding:4px 0;color:#b8b6ce;background:none;border:0;border-top:1px solid #ffffff13;border-radius:0;font-size:11px}
+#world .foldPreview:hover{background:#ffffff08;color:white}
+.objbar:not([hidden]){display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:5px 0}
+.objbar select{max-width:170px}.objbar input[type=number]{width:62px;padding:4px}.objbar label{font-size:12px}
+#objects summary{cursor:pointer;color:#c5befc}
+#studioDialog.big #threeHost{height:clamp(240px,calc(92dvh - 255px),75dvh)}
